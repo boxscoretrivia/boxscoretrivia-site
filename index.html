@@ -163,6 +163,13 @@ input.ans{flex:1;width:100%;font:16px Inter,system-ui,sans-serif;min-height:48px
 .cc-clue b{margin-right:4px}
 .cc-clue.sel{background:rgba(0,0,0,.3);box-shadow:inset 3px 0 0 var(--ac)}
 .cc-lists .ans li{font-size:15px;border-bottom:1px solid var(--line);padding:4px 0}
+.lt.sticky,.cc-head{position:sticky;top:0;z-index:5;background:var(--bg);box-shadow:inset 0 0 0 999px rgba(0,0,0,.22),0 8px 14px -10px rgba(0,0,0,.6);margin:-18px -18px 0;padding:12px 18px;border-radius:22px 22px 0 0}
+.lt.sticky .tile{width:64px;height:64px;font-size:50px;border-radius:14px}
+.lt.sticky .clock .bn{font-size:34px}
+html{scroll-padding-top:170px}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sugg:empty{display:none}
+.sugg button{min-height:38px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.14);color:var(--ink);font-weight:600;font-size:14px}
 .rounds{display:grid;gap:8px;margin-top:14px}
 .rounds div{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
 .rounds .e{font-size:26px;text-align:center}
@@ -274,6 +281,24 @@ function grade(cat,input,L){
  return {ok:false,why:'Not on our list'};
 }
 const examples=(cat,L)=>parse(cat).filter(e=>e.letters.has(L)).map(e=>e.show);
+// spelling help: names pop up once a few letters are typed (drawn from the whole sport, so they don't give away which answer fits)
+function suggest(inp,box,pool,min,onPick){
+ const upd=()=>{const v=norm(inp.value).trim();box.innerHTML='';if(v.length<min)return;const hits=[];
+  for(const n of pool){const k=norm(n);if(k.startsWith(v)||k.split(' ').some(w=>w.startsWith(v)))hits.push(n);if(hits.length>=5)break;}
+  if(hits.length===1&&norm(hits[0])===v)return;
+  box.innerHTML=hits.map(h=>`<button type="button" data-v="${esc(h)}">${esc(h)}</button>`).join('');};
+ inp.addEventListener('input',upd);
+ inp.addEventListener('blur',()=>setTimeout(()=>{box.innerHTML='';},180));
+ box.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();inp.value=b.dataset.v;box.innerHTML='';if(onPick)onPick();});
+}
+const _sgPool={};
+function sgPool(sport,type){const key=sport+'|'+type;if(_sgPool[key])return _sgPool[key];const set=new Set();
+ for(const c of B[sport].cats)if(c.t===type)for(const e of parse(c))set.add(e.show);
+ return _sgPool[key]=[...set].sort((a,b)=>a.localeCompare(b));}
+// a set of prompts only counts if every prompt can get its own different answer
+function distinctOK(list,L){const opts=list.map(c=>examples(c,L)),own={};
+ const tryA=(i,seen)=>{for(const a of opts[i]){if(seen.has(a))continue;seen.add(a);if(own[a]===undefined||tryA(own[a],seen)){own[a]=i;return true;}}return false;};
+ for(let i=0;i<opts.length;i++)if(!tryA(i,new Set()))return false;return true;}
 
 // ---------- daily puzzle ----------
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -292,6 +317,7 @@ function puzzle(sport,date){
   const ok=shuffle(letters,r).filter(L=>cats.filter(c=>examples(c,L).length).length>=need);
   if(ok.length){const L=ok[0];let use=shuffle(cats.filter(c=>examples(c,L).length),r);
    if(sport==='mix'){const seen={},pick=[];for(const c of use){const s=c.p.split(':')[0];if((seen[s]||0)<2){pick.push(c);seen[s]=(seen[s]||0)+1;}}use=pick;}
+   if(date>='2026-12-30'){const keep=[];for(const c of use){if(keep.length>=max)break;if(distinctOK([...keep,c],L))keep.push(c);}if(keep.length<3)continue;use=keep;}
    return {L,cats:use.slice(0,max)};}
  }
 }
@@ -370,14 +396,17 @@ function letterGame(sport){
 }
 function letterPlay(sport,d,pz){
  const L=pz.L;let left=TIME,done=false;live={sport,d};
- $('board').innerHTML=`<div class="lt"><div class="tile">${L.toUpperCase()}</div><div class="clock"><span class="bn" id="t">${TIME}</span> <span class="muted">seconds left</span><div class="bar"><i id="tb"></i></div></div></div>
- <ol class="list">${pz.cats.map((c,i)=>`<li class="q"><label for="a${i}">${esc(c.p)}</label><div class="row"><input class="ans" id="a${i}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="Starts with ${L.toUpperCase()}\u2026"></div></li>`).join('')}</ol>
+ $('board').innerHTML=`<div class="lt sticky"><div class="tile">${L.toUpperCase()}</div><div class="clock"><span class="bn" id="t">${TIME}</span> <span class="muted">seconds left</span><div class="bar"><i id="tb"></i></div></div></div>
+ <ol class="list">${pz.cats.map((c,i)=>`<li class="q"><label for="a${i}">${esc(c.p)}</label><div class="row"><input class="ans" id="a${i}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="Starts with ${L.toUpperCase()}\u2026"></div><div class="sugg" id="sg${i}"></div></li>`).join('')}</ol>
  <div class="acts"><button class="pri" id="fin">Finish</button></div>`;
- pz.cats.forEach((c,i)=>{$('a'+i).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const nx=$('a'+(i+1));if(nx)nx.focus();else $('fin').focus();}});});
+ const goNext=i=>{const nx=$('a'+(i+1));if(nx){nx.focus();nx.scrollIntoView({block:'center',behavior:'smooth'});}else $('fin').focus();};
+ pz.cats.forEach((c,i)=>{$('a'+i).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();goNext(i);}});
+  if(c.t==='person'||c.t==='team')suggest($('a'+i),$('sg'+i),sgPool(sport,c.t),3,()=>goNext(i));});
  $('a0').focus();
  const finish=()=>{if(done)return;done=true;clearInterval(timer);
   const ans=pz.cats.map((c,i)=>$('a'+i).value.trim());
-  const res=pz.cats.map((c,i)=>grade(c,ans[i],L));
+  const used=new Set();
+  const res=pz.cats.map((c,i)=>grade(c,ans[i],L)).map(r=>{if(!r.ok)return r;if(used.has(r.hit))return {ok:false,why:'Already used for another prompt'};used.add(r.hit);return r;});
   const p={letter:L,n:pz.cats.length,score:res.filter(r=>r.ok).length,ans,res};
   S.plays[d+'|'+sport]=p;save();live=null;others(sport);letterResults(sport,d,pz,p);};
  $('fin').onclick=finish;
@@ -448,11 +477,16 @@ function dartsGame(sport){
  const p=S.plays[d+'|'+id];if(p)return dartsResults(sport,d,pz,p);
  const st={i:0,throws:[]};live={sport,d};dartsRound(sport,d,pz,st);
 }
+const _dPool={};
+function dartsPool(sport){if(_dPool[sport])return _dPool[sport];const set=new Set();
+ for(const c of [...DARTS[sport].cats,...(DARTS_SEASONS[sport]||[])])for(const r of c.rows)set.add(r[1].split('/')[0]);
+ return _dPool[sport]=[...set].sort((a,b)=>a.localeCompare(b));}
 function dartsRound(sport,d,pz,st){
  const {c,target}=pz[st.i];
  $('board').innerHTML=`<div class="dart"><div><div class="rd">Dart ${st.i+1} of 3 \u00b7 no clock</div><div class="target">Name the player closest to<span class="bn">${esc(scopeLine(c,target))}</span></div>
- <div class="row" style="display:flex;gap:8px;margin-top:10px"><input class="ans" id="pick" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Player name" aria-label="Player name"><button class="pri" id="throw">Throw</button></div><div class="why" id="msg" style="margin-top:6px"></div></div>${board()}</div>
+ <div class="row" style="display:flex;gap:8px;margin-top:10px"><input class="ans" id="pick" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Player name" aria-label="Player name"><button class="pri" id="throw">Throw</button></div><div class="sugg" id="sg-pick"></div><div class="why" id="msg" style="margin-top:6px"></div></div>${board()}</div>
  <div class="rounds" id="rounds">${roundsHtml(pz,st.throws)}</div>`;
+ suggest($('pick'),$('sg-pick'),dartsPool(sport),2,null);
  const go=()=>{const v=$('pick').value.trim();if(!v){$('msg').textContent='Type a player first.';return;}
   const f=findPlayer(c,v);
   if(f&&f.ambiguous){$('msg').textContent='Which one? '+f.ambiguous.slice(0,4).join(', ')+'. Type the full name.';return;}
@@ -809,8 +843,8 @@ function crossPlay(sport,d,pz,prog){
   if(pz.sol[k])cells+=`<div class="cc-cell" data-k="${k}">${pz.nums[k]?`<span class="cc-n">${pz.nums[k]}</span>`:''}<input aria-label="Row ${y+1} column ${x+1}${pz.nums[k]?', clue '+pz.nums[k]:''}" maxlength="2" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" data-k="${k}"></div>`;
   else cells+='<div class="cc-blank"></div>';}
  const list=dir=>pz.words.filter(w=>w.dir===dir).map(w=>`<li><button class="cc-clue" data-n="${w.n}" data-dir="${dir}"><b>${w.n}</b> ${esc(w.c)} <span class="muted">(${w.a.length})</span></button></li>`).join('');
- $('board').innerHTML=`<div class="cc-top"><div class="clock"><span class="bn" id="cc-t">${fmtT(cc.secs)}</span></div><div class="cc-acts"><button id="cc-check">Check</button><button id="cc-reveal">Reveal</button></div></div>
- <div class="cc-bar" id="cc-bar" aria-live="polite"></div>
+ $('board').innerHTML=`<div class="cc-head"><div class="cc-top"><div class="clock"><span class="bn" id="cc-t">${fmtT(cc.secs)}</span></div><div class="cc-acts"><button id="cc-check">Check</button><button id="cc-reveal">Reveal</button></div></div>
+ <div class="cc-bar" id="cc-bar" aria-live="polite"></div></div>
  <div class="cc-grid" style="grid-template-columns:repeat(${pz.w},${cellPx});grid-auto-rows:${cellPx}">${cells}</div>
  <div class="cc-lists"><div><h3>Across</h3><ol>${list('a')}</ol></div><div><h3>Down</h3><ol>${list('d')}</ol></div></div>`;
  const inp=k=>document.querySelector(`.cc-cell input[data-k="${k}"]`);
