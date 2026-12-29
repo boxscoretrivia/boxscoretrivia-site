@@ -294,8 +294,14 @@ function grade(cat,input,L){
 const examples=(cat,L)=>parse(cat).filter(e=>e.letters.has(L)).map(e=>e.show);
 // spelling help: names pop up once a few letters are typed (drawn from the whole sport, so they don't give away which answer fits)
 function suggest(inp,box,pool,min,onPick){
- const upd=()=>{const v=norm(inp.value).trim();box.innerHTML='';if(v.length<min)return;const hits=[];
-  for(const n of pool){const k=norm(n);if(k.startsWith(v)||k.split(' ').some(w=>w.startsWith(v)))hits.push(n);if(hits.length>=5)break;}
+ const upd=()=>{const v=norm(inp.value);box.innerHTML='';if(v.replace(/ /g,'').length<min)return;
+  // every typed word must start a word in the name, in any order: "pat", "mahomes", "pat mah" and "mahomes pat" all work
+  const qs=v.split(' '),scored=[];
+  for(const n of pool){const ws=norm(n).split(' ');if(!qs.every(q=>ws.some(w=>w.startsWith(q))))continue;
+   const core=ws.filter(w=>!/^(jr|sr|ii|iii|iv)$/.test(w)),last=core[core.length-1]||'';
+   scored.push([norm(n).startsWith(v)?0:last.startsWith(qs[qs.length-1])?1:2,n]);}
+  scored.sort((x,y)=>x[0]-y[0]||x[1].localeCompare(y[1]));
+  const hits=scored.slice(0,6).map(x=>x[1]);
   if(hits.length===1&&norm(hits[0])===v)return;
   box.innerHTML=hits.map(h=>`<button type="button" data-v="${esc(h)}">${esc(h)}</button>`).join('');};
  inp.addEventListener('input',upd);
