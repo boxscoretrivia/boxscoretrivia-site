@@ -1,0 +1,10 @@
+name = "bst-api"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bst"
+# Filled in by the deploy workflow from the account's "bst" database
+database_id = "__DB_ID__"
