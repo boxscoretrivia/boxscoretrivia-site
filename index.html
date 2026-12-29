@@ -186,6 +186,7 @@ html{scroll-padding-top:170px}
 .fcode{word-break:break-all;background:rgba(0,0,0,.3);padding:2px 6px;border-radius:6px;font-size:13px}
 .fmini{min-height:36px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.12);color:var(--ink);font-weight:600;font-size:14px}
 .finv{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:rgba(0,0,0,.25);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.copybox{width:100%;margin-top:10px;padding:10px 12px;font-size:14px;line-height:1.4;resize:none}
 .fsmall{font-size:13px;word-break:break-all}
 .fgame{margin:10px 0 14px}
 .fgame h3{margin:0 0 6px;font-size:16px}
@@ -467,8 +468,15 @@ function letterResults(sport,d,pz,p){
  wireShare();
 }
 let shareTxt='';
+async function copyText(txt,btn,showIn){
+ let ok=false;
+ try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt);ok=true;}}catch(e){}
+ if(!ok){try{const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);ok=document.execCommand('copy');ta.remove();}catch(e){}}
+ if(btn)btn.textContent=ok?'Copied!':'Copy below';
+ if(!ok&&showIn&&!showIn.querySelector('.copybox')){const box=document.createElement('textarea');box.className='copybox ans';box.readOnly=true;box.value=txt;box.rows=Math.min(6,txt.split('\n').length+1);showIn.appendChild(box);box.focus();box.select();}
+ return ok;}
 function shareBar(t){shareTxt=t+joinLine();return `<div class="acts"><button class="pri" id="cp">Copy my score</button>${friendsBtn()}<a class="btnlink" href="https://www.youtube.com/@BoxScoreTrivia">Watch today\u2019s Shorts</a></div>`;}
-function wireShare(){$('cp').onclick=async()=>{try{await navigator.clipboard.writeText(shareTxt);$('cp').textContent='Copied!';}catch(e){$('cp').textContent='Copy failed';const pre=document.createElement('pre');pre.textContent=shareTxt;pre.style.whiteSpace='pre-wrap';$('board').appendChild(pre);}};}
+function wireShare(){$('cp').onclick=()=>copyText(shareTxt,$('cp'),$('board'));}
 
 // ================= DAILY DARTS =================
 const TIERS=[{max:0,name:'Bullseye',pts:50,e:'\uD83C\uDFAF'},{max:2,name:'Outer Bull',pts:25,e:'\uD83D\uDD34'},{max:5,name:'Treble',pts:15,e:'\uD83D\uDFE0'},{max:10,name:'Double',pts:10,e:'\uD83D\uDFE1'},{max:25,name:'Single',pts:5,e:'\u26AA'}];
@@ -1060,7 +1068,7 @@ async function friendsHome(){
  $('f-create').onclick=async()=>{busy('f-create',true);try{const g=await api('/group/create',authBody({name:$('f-gname').value}));await refreshGroups();location.hash='#group-'+g.code;}catch(e){$('f-err').textContent=e.message;busy('f-create',false);}};
  $('f-join').onclick=async()=>{busy('f-join',true);try{const g=await api('/group/join',authBody({code:$('f-code').value.trim()}));await refreshGroups();location.hash='#group-'+g.code;}catch(e){$('f-err').textContent=e.message;busy('f-join',false);}};
  $('f-rename').onclick=async()=>{try{const r=await api('/rename',authBody({nickname:$('f-nick').value}));FR.nickname=r.nickname;saveFR();$('f-err').textContent='Saved.';}catch(e){$('f-err').textContent=e.message;}};
- $('f-copyrec').onclick=async()=>{try{await navigator.clipboard.writeText(FR.id+'-'+FR.secret);$('f-copyrec').textContent='Copied';}catch(e){}};
+ $('f-copyrec').onclick=()=>copyText(FR.id+'-'+FR.secret,$('f-copyrec'),$('board'));
 }
 
 async function joinView(code){
@@ -1098,13 +1106,13 @@ async function groupView(code){
  const weekHTML=wk.length?`<table class="ftable"><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Avg</th><th>Points</th></tr></thead><tbody>${wk.map((w,i)=>`<tr><td>${i+1}</td><td>${nick(w.n)}</td><td>${w.played}</td><td>${w.avg}%</td><td><b>${w.total}</b></td></tr>`).join('')}</tbody></table>
   <p class="note muted">Points = the % score of every game played in the last 7 days, added up. Crosscourt: 100 for a clean solve, minus 10 per check (50 minimum), 0 if revealed.</p>`:'<p class="muted">No games this week yet.</p>';
  const waiting=v.members.filter(m=>!v.today.some(r=>r.n===m.n));
- $('board').innerHTML=`<div class="finv"><div><b>Invite friends</b><div class="muted fsmall">${esc(inviteURL(code))}</div></div><button class="pri" id="f-inv">${navigator.share?'Share invite':'Copy invite'}</button></div>
+ $('board').innerHTML=`<div class="finv"><div><b>Invite friends</b><div class="muted fsmall">${esc(inviteURL(code))}</div></div><button class="pri" id="f-inv">${navigator.share?'Share invite':'Copy invite'}</button><div id="f-invbox" style="flex-basis:100%"></div></div>
  <h2 class="fh">Today</h2>${todayHTML}
  ${waiting.length?`<p class="note muted">Haven\u2019t played yet: ${waiting.map(m=>esc(m.nickname)).join(', ')}</p>`:''}
  <h2 class="fh">This week</h2>${weekHTML}
  <div class="acts"><a class="btnlink" href="#">Play today\u2019s games</a><a class="btnlink" href="#friends">All my groups</a><button id="f-leave" class="fmini">Leave group</button></div><p class="ferr" id="f-err" role="alert"></p>`;
  $('f-inv').onclick=async()=>{const txt=`Join my Box Score Daily group "${v.name}" and compare scores on today\u2019s sports trivia games: ${inviteURL(code)}`;
-  if(navigator.share){try{await navigator.share({text:txt});}catch(e){}}else{try{await navigator.clipboard.writeText(txt);$('f-inv').textContent='Copied!';}catch(e){}}};
+  if(navigator.share){try{await navigator.share({text:txt});return;}catch(e){if(e&&e.name==='AbortError')return;}}copyText(txt,$('f-inv'),$('f-invbox'));};
  let arm=false;$('f-leave').onclick=async()=>{if(!arm){arm=true;$('f-leave').textContent='Tap again to leave';setTimeout(()=>{arm=false;const b=$('f-leave');if(b)b.textContent='Leave group';},3000);return;}
   try{await api('/group/leave',authBody({code}));await refreshGroups();location.hash='#friends';}catch(e){$('f-err').textContent=e.message;}};
 }
