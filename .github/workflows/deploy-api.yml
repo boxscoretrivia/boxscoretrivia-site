@@ -73,3 +73,26 @@ jobs:
             git commit -m "Set friends API address"
             git push
           fi
+
+      - name: Smoke test the live API
+        run: |
+          BASE="https://bst-api.${{ steps.sub.outputs.sub }}.workers.dev"
+          for i in $(seq 1 24); do
+            if curl -sf "$BASE/health" > /dev/null; then break; fi
+            echo "Waiting for $BASE ..."; sleep 10
+          done
+          echo "health: $(curl -s "$BASE/health")"
+          P=$(curl -s -X POST "$BASE/player" -H 'Content-Type: application/json' -d '{"nickname":"Smoke Test"}')
+          ID=$(echo "$P" | jq -r .id); SECRET=$(echo "$P" | jq -r .secret)
+          test "$ID" != "null"
+          G=$(curl -s -X POST "$BASE/group/create" -H 'Content-Type: application/json' -d "{\"id\":\"$ID\",\"secret\":\"$SECRET\",\"name\":\"Smoke Test Group\"}")
+          CODE=$(echo "$G" | jq -r .code); echo "group: $CODE"
+          DAY=$(echo "$(curl -s "$BASE/health")" | jq -r .day)
+          curl -s -X POST "$BASE/result" -H 'Content-Type: application/json' -d "{\"id\":\"$ID\",\"secret\":\"$SECRET\",\"day\":\"$DAY\",\"game\":\"nfl\",\"score\":5,\"max\":7,\"line\":\"test\"}"
+          echo
+          V=$(curl -s -X POST "$BASE/group/view" -H 'Content-Type: application/json' -d "{\"id\":\"$ID\",\"secret\":\"$SECRET\",\"code\":\"$CODE\"}")
+          echo "view: $V"
+          test "$(echo "$V" | jq -r '.today[0].score')" = "5"
+          curl -s -X POST "$BASE/group/leave" -H 'Content-Type: application/json' -d "{\"id\":\"$ID\",\"secret\":\"$SECRET\",\"code\":\"$CODE\"}"
+          echo
+          echo "SMOKE TEST PASSED"

@@ -69,6 +69,7 @@ header{display:flex;align-items:center;gap:12px;justify-content:space-between;fl
 <h1 id="hub-title">Today's games</h1>
 <p id="hub-sub">Three daily games for every sport. New puzzles at midnight Eastern.</p>
 </section>
+<a class="friends-cta" id="friends-cta" href="#friends"><span aria-hidden="true" style="font-size:24px;opacity:1">👥</span><span style="opacity:1"><b>Play with friends</b><br><span>Private groups · compare today’s scores</span></span></a>
 <div class="tabs" role="tablist" id="tabs">
 <button role="tab" id="tab-sport" aria-selected="true">Pick a sport</button>
 <button role="tab" id="tab-game" aria-selected="false">Pick a game</button>
@@ -170,6 +171,33 @@ html{scroll-padding-top:170px}
 .sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .sugg:empty{display:none}
 .sugg button{min-height:38px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.14);color:var(--ink);font-weight:600;font-size:14px}
+/* friends */
+.friends-cta{display:none;align-items:center;gap:12px;text-decoration:none;border-radius:16px;padding:14px 16px;margin-bottom:14px;background:var(--ac);color:var(--on);font-weight:600}
+.friends-cta b{font-size:17px}
+.friends-cta span{opacity:.85;font-size:14px}
+.fh{font-size:30px;margin:6px 0 8px}
+.fsub{margin:18px 0 6px;font-size:17px}
+.flabel{display:block;font-weight:800;margin:10px 0 6px}
+.frow{display:flex;gap:8px}
+.frow .ans{flex:1}
+.ferr{color:#FFB4A8;font-weight:600;min-height:1em;margin:8px 0 0}
+.fdet{margin-top:18px}
+.fdet summary{cursor:pointer;font-weight:600}
+.fcode{word-break:break-all;background:rgba(0,0,0,.3);padding:2px 6px;border-radius:6px;font-size:13px}
+.fmini{min-height:36px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.12);color:var(--ink);font-weight:600;font-size:14px}
+.finv{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:rgba(0,0,0,.25);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.fsmall{font-size:13px;word-break:break-all}
+.fgame{margin:10px 0 14px}
+.fgame h3{margin:0 0 6px;font-size:16px}
+.fgame ol{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.fgame li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:8px;align-items:center;background:rgba(0,0,0,.2);border-radius:10px;padding:8px 10px}
+.frank{font-weight:800;opacity:.7}
+.fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fline{font-size:13px;letter-spacing:1px}
+.fyou{font-size:11px;font-weight:800;background:var(--ac);color:var(--on);border-radius:999px;padding:1px 7px;margin-left:4px}
+.ftable{width:100%;border-collapse:collapse;font-size:15px}
+.ftable th,.ftable td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.ftable th{font-size:13px;opacity:.75}
 .rounds{display:grid;gap:8px;margin-top:14px}
 .rounds div{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
 .rounds .e{font-size:26px;text-align:center}
@@ -188,6 +216,7 @@ html{scroll-padding-top:170px}
 </main>
 </div>
 
+<script src="api.js"></script>
 <script>
 {
 const SHARE_URL = 'https://boxscoretrivia.com/';
@@ -371,11 +400,11 @@ const maxOf={letter:p=>p.n,darts:()=>150,cross:()=>1};
 function card(href,title,sub,st,t,tag,feat,off){return `<a class="card${feat?' feat':''}${off?' off':''}" href="${href}" style="--cbg:${t[0]};--cink:${t[3]};--cac:${t[1]};--con:${t[2]}">${tag?`<span class="tag">${esc(tag)}</span>`:''}<span class="bn">${esc(title)}</span><span class="muted">${esc(sub)}</span><span class="st">${esc(st)}</span></a>`;}
 const BRAND=['#0B3D2E','#F5B700','#0B3D2E','#fff'],DARTT=['#14213D','#E63946','#fff','#fff'];
 
-function showHub(){clearInterval(timer);live=null;theme(null);$('hub').style.display='block';$('game').style.display='none';}
+function showHub(){clearInterval(timer);live=null;theme(null);$('hub').style.display='block';$('game').style.display='none';$('friends-cta').style.display='none';}
 function hub(){
  showHub();const d=today(),feat=featSport();
  $('hub-title').textContent="Today's games";$('hub-sub').textContent='Three daily games, every sport. New puzzles at midnight Eastern \u00b7 '+prettyDate(d);
- $('tabs').style.display='flex';$('how').style.display='block';
+ $('tabs').style.display='flex';$('how').style.display='block';if(API)$('friends-cta').style.display='flex';
  $('tab-sport').setAttribute('aria-selected',hubTab==='sport');$('tab-game').setAttribute('aria-selected',hubTab==='game');
  if(hubTab==='sport'){
   $('cards').innerHTML=ORDER.map(k=>{const n=GAME_ORDER.filter(g=>GAMES[g].sports.includes(k)).length;
@@ -424,7 +453,7 @@ function letterPlay(sport,d,pz){
   const used=new Set();
   const res=pz.cats.map((c,i)=>grade(c,ans[i],L)).map(r=>{if(!r.ok)return r;if(used.has(r.hit))return {ok:false,why:'Already used for another prompt'};used.add(r.hit);return r;});
   const p={letter:L,n:pz.cats.length,score:res.filter(r=>r.ok).length,ans,res};
-  S.plays[d+'|'+sport]=p;save();live=null;others(sport);letterResults(sport,d,pz,p);};
+  S.plays[d+'|'+sport]=p;save();friendsSync(sport,d,p);live=null;others(sport);letterResults(sport,d,pz,p);};
  $('fin').onclick=finish;
  timer=setInterval(()=>{left--;const t=$('t'),tb=$('tb');if(t)t.textContent=left;if(tb)tb.style.width=(left/TIME*100)+'%';if(left<=0)finish();},1000);
 }
@@ -438,7 +467,7 @@ function letterResults(sport,d,pz,p){
  wireShare();
 }
 let shareTxt='';
-function shareBar(t){shareTxt=t;return `<div class="acts"><button class="pri" id="cp">Copy my score</button><a class="btnlink" href="https://www.youtube.com/@BoxScoreTrivia">Watch today\u2019s Shorts</a></div>`;}
+function shareBar(t){shareTxt=t+joinLine();return `<div class="acts"><button class="pri" id="cp">Copy my score</button>${friendsBtn()}<a class="btnlink" href="https://www.youtube.com/@BoxScoreTrivia">Watch today\u2019s Shorts</a></div>`;}
 function wireShare(){$('cp').onclick=async()=>{try{await navigator.clipboard.writeText(shareTxt);$('cp').textContent='Copied!';}catch(e){$('cp').textContent='Copy failed';const pre=document.createElement('pre');pre.textContent=shareTxt;pre.style.whiteSpace='pre-wrap';$('board').appendChild(pre);}};}
 
 // ================= DAILY DARTS =================
@@ -521,7 +550,7 @@ function showThrow(sport,d,pz,st){
  <div class="hit"><span class="bn">${t.e} ${esc(t.tier)} \u00b7 ${t.pts}</span><div>${esc(t.name)}${t.rank?` is #${t.rank} (off by ${t.dist})`:' isn\u2019t in the '+depth(c)+' on this list'}.</div><div>#${target} is <strong>${esc(truth)}</strong>.</div><div class="near muted">${near}</div></div>
  <div class="acts"><button class="pri" id="next">${last?'See my score':'Next dart'}</button></div></div>${board(t.dist)}</div>
  <div class="rounds">${roundsHtml(pz,st.throws)}</div>`;
- $('next').onclick=()=>{if(last){const p={throws:st.throws,score:st.throws.reduce((a,b)=>a+b.pts,0)};S.plays[d+'|darts-'+sport]=p;save();live=null;others('darts-'+sport);dartsResults(sport,d,pz,p);}else{st.i++;dartsRound(sport,d,pz,st);}};
+ $('next').onclick=()=>{if(last){const p={throws:st.throws,score:st.throws.reduce((a,b)=>a+b.pts,0)};S.plays[d+'|darts-'+sport]=p;save();friendsSync('darts-'+sport,d,p);live=null;others('darts-'+sport);dartsResults(sport,d,pz,p);}else{st.i++;dartsRound(sport,d,pz,st);}};
  $('next').focus();
 }
 function dartsResults(sport,d,pz,p){
@@ -919,7 +948,7 @@ function crossPlay(sport,d,pz,prog){
    for(let j=1;j<=order.length;j++){const nw=order[(at+j)%order.length];const empty=cellsOf(nw).find(k=>!cc.fill[k]);if(empty){focusCell(empty,nw.dir);return;}}}}
  function done(){return Object.keys(pz.sol).every(k=>cc.fill[k]===pz.sol[k]);}
  function finish(revealed){clearInterval(timer);const p={time:cc.secs,checks:cc.checks,revealed:!!revealed,score:revealed?0:1};
-  S.plays[d+'|'+id]=p;if(S.prog)delete S.prog[d+'|'+id];save();live=null;cc=null;others(id);crossResults(sport,d,pz,p);}
+  S.plays[d+'|'+id]=p;if(S.prog)delete S.prog[d+'|'+id];save();friendsSync(id,d,p);live=null;cc=null;others(id);crossResults(sport,d,pz,p);}
  document.querySelectorAll('.cc-cell input').forEach(i=>{
   const k=i.dataset.k;
   i.addEventListener('pointerdown',e=>{if(cc.cur===k){e.preventDefault();cc.dir=cc.dir==='a'?'d':'a';focusCell(k);}});
@@ -960,6 +989,127 @@ function crossResults(sport,d,pz,p){
  wireShare();
 }
 
+// ================= FRIENDS =================
+// Works only where the friends API is available (boxscoretrivia.com). Everywhere else it hides itself.
+const API=(typeof window!=='undefined'&&window.BST_API)||'';
+const FKEY='bsd-friend';
+let FR=null;try{FR=JSON.parse(localStorage.getItem(FKEY))||null;}catch(e){}
+const saveFR=()=>{try{FR?localStorage.setItem(FKEY,JSON.stringify(FR)):localStorage.removeItem(FKEY);}catch(e){}};
+let FG=[];try{FG=JSON.parse(localStorage.getItem('bsd-groups'))||[];}catch(e){}
+const saveFG=()=>{try{localStorage.setItem('bsd-groups',JSON.stringify(FG));}catch(e){}};
+async function api(path,body){
+ const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+ let j={};try{j=await r.json();}catch(e){}
+ if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');
+ return j;}
+const authBody=extra=>({id:FR.id,secret:FR.secret,...(extra||{})});
+const GAMEOF=id=>id.startsWith('darts-')?'darts':id.startsWith('cross-')?'cross':'letter';
+const SPORTOF=id=>id.replace(/^(darts|cross)-/,'');
+const gameLabel=id=>B[SPORTOF(id)].name+' \u00b7 '+GAMES[GAMEOF(id)].name;
+// turn a saved play into the summary friends see
+function summary(id,p){
+ const g=GAMEOF(id);
+ if(g==='letter')return {score:p.score,max:p.n,line:p.res.map(r=>r.ok?'\uD83D\uDFE9':'\uD83D\uDFE5').join('')};
+ if(g==='darts')return {score:p.score,max:150,line:p.throws.map(t=>t.e).join('')};
+ const sc=p.revealed?0:Math.max(50,100-10*(p.checks||0));
+ return {score:sc,max:100,secs:p.revealed?null:p.time,line:p.revealed?'\uD83D\uDFE5':(p.checks?'\uD83D\uDFE8':'\uD83D\uDFE9')};}
+function friendsSync(id,d,p){
+ if(!API||!FR)return;
+ api('/result',authBody({day:d,game:id,...summary(id,p)})).catch(()=>{});}
+function syncToday(){
+ if(!API||!FR)return;const d=today();
+ for(const k of Object.keys(S.plays))if(k.startsWith(d+'|'))friendsSync(k.slice(d.length+1),d,S.plays[k]);}
+async function refreshGroups(){
+ if(!API||!FR)return FG;
+ try{const me=await api('/me',authBody());FG=me.groups;FR.nickname=me.nickname;saveFR();saveFG();}
+ catch(e){if(/signed in/i.test(e.message)){FR=null;saveFR();}}
+ return FG;}
+const inviteURL=code=>'https://boxscoretrivia.com/#join-'+code;
+const joinLine=()=>(API&&FR&&FG.length)?'\nPlay with my group: '+inviteURL(FG[0].code):'';
+const friendsBtn=()=>API?`<a class="btnlink" href="${FG.length===1?'#group-'+FG[0].code:'#friends'}">See friends\u2019 scores</a>`:'';
+
+function fPage(title,meta){theme(null);openGame(title,meta);others('');}
+function nickForm(btn){return `<label class="flabel" for="f-nick">Pick a nickname your friends will see</label>
+ <div class="frow"><input class="ans" id="f-nick" maxlength="16" autocomplete="nickname" placeholder="e.g. Tyler" value="${esc(FR&&FR.nickname||'')}"><button class="pri" id="f-go">${btn}</button></div>
+ <p class="note muted">No email or password. Your nickname and scores are only shown to people in your groups.</p><p class="ferr" id="f-err" role="alert"></p>`;}
+async function ensurePlayer(){
+ const v=$('f-nick').value.trim();
+ const p=await api('/player',{nickname:v});FR={id:p.id,secret:p.secret,nickname:p.nickname};saveFR();syncToday();return FR;}
+function busy(btn,on,label){const b=$(btn);if(!b)return;b.disabled=on;if(label)b.textContent=label;}
+
+async function friendsHome(){
+ if(!API)return hub();
+ fPage('Friends','Private groups \u00b7 compare today\u2019s scores');
+ if(!FR){
+  $('board').innerHTML=`<h2 class="fh">Play with friends</h2><p>Make a private group, send the invite link, and see everyone\u2019s scores for every game, every day.</p>${nickForm('Continue')}
+  <details class="fdet"><summary>Already playing on another device?</summary><div class="frow" style="margin-top:8px"><input class="ans" id="f-rec" placeholder="Recovery code" autocomplete="off"><button id="f-recgo">Restore</button></div></details>`;
+  $('f-go').onclick=async()=>{busy('f-go',true,'One sec\u2026');try{await ensurePlayer();friendsHome();}catch(e){$('f-err').textContent=e.message;busy('f-go',false,'Continue');}};
+  $('f-recgo').onclick=async()=>{const [id,secret]=$('f-rec').value.trim().split('-');FR={id,secret};try{await api('/me',authBody());await refreshGroups();friendsHome();}catch(e){FR=null;$('f-err').textContent='That recovery code didn\u2019t work.';}};
+  return;}
+ $('board').innerHTML='<p class="muted">Loading your groups\u2026</p>';
+ await refreshGroups();if(!FR)return friendsHome();
+ $('board').innerHTML=`<h2 class="fh">Your groups</h2>
+ <div class="cards">${FG.map(g=>`<a class="card" href="#group-${g.code}" style="--cbg:rgba(0,0,0,.25);--cink:#fff;--cac:var(--ac);--con:var(--on)"><span class="bn">${esc(g.name)}</span><span class="muted">${g.size} member${g.size>1?'s':''}</span><span class="st">See today\u2019s scores</span></a>`).join('')||'<p class="muted">You\u2019re not in a group yet.</p>'}</div>
+ <h3 class="fsub">Start a group</h3><div class="frow"><input class="ans" id="f-gname" maxlength="30" placeholder="Group name, e.g. Office League"><button class="pri" id="f-create">Create</button></div>
+ <h3 class="fsub">Join with a code</h3><div class="frow"><input class="ans" id="f-code" maxlength="6" placeholder="6-letter code" autocapitalize="characters" autocomplete="off"><button id="f-join">Join</button></div>
+ <p class="ferr" id="f-err" role="alert"></p>
+ <details class="fdet"><summary>Your nickname and recovery code</summary>
+  <div class="frow" style="margin-top:8px"><input class="ans" id="f-nick" maxlength="16" value="${esc(FR.nickname||'')}"><button id="f-rename">Save</button></div>
+  <p class="note">Recovery code (keep it private; it lets you use your account on another phone): <code class="fcode">${esc(FR.id+'-'+FR.secret)}</code> <button class="fmini" id="f-copyrec">Copy</button></p>
+ </details>`;
+ $('f-create').onclick=async()=>{busy('f-create',true);try{const g=await api('/group/create',authBody({name:$('f-gname').value}));await refreshGroups();location.hash='#group-'+g.code;}catch(e){$('f-err').textContent=e.message;busy('f-create',false);}};
+ $('f-join').onclick=async()=>{busy('f-join',true);try{const g=await api('/group/join',authBody({code:$('f-code').value.trim()}));await refreshGroups();location.hash='#group-'+g.code;}catch(e){$('f-err').textContent=e.message;busy('f-join',false);}};
+ $('f-rename').onclick=async()=>{try{const r=await api('/rename',authBody({nickname:$('f-nick').value}));FR.nickname=r.nickname;saveFR();$('f-err').textContent='Saved.';}catch(e){$('f-err').textContent=e.message;}};
+ $('f-copyrec').onclick=async()=>{try{await navigator.clipboard.writeText(FR.id+'-'+FR.secret);$('f-copyrec').textContent='Copied';}catch(e){}};
+}
+
+async function joinView(code){
+ if(!API)return hub();
+ code=String(code).toUpperCase();
+ fPage('Join a group','Box Score Daily \u00b7 Friends');
+ $('board').innerHTML='<p class="muted">Looking up the group\u2026</p>';
+ let g;try{g=await api('/group/peek',{code});}catch(e){$('board').innerHTML=`<p>${esc(e.message)}</p><div class="acts"><a class="btnlink" href="#friends">Go to Friends</a></div>`;return;}
+ if(FR&&FG.some(x=>x.code===code)){location.hash='#group-'+code;return;}
+ $('board').innerHTML=`<h2 class="fh">${esc(g.name)}</h2><p>${g.size} member${g.size>1?'s':''} \u00b7 compare scores on every Box Score Daily game.</p>
+ ${FR?`<div class="acts"><button class="pri" id="f-go">Join as ${esc(FR.nickname||'me')}</button></div><p class="ferr" id="f-err" role="alert"></p>`:nickForm('Join group')}`;
+ $('f-go').onclick=async()=>{busy('f-go',true,'Joining\u2026');try{if(!FR)await ensurePlayer();await api('/group/join',authBody({code}));await refreshGroups();location.hash='#group-'+code;}catch(e){$('f-err').textContent=e.message;busy('f-go',false,'Try again');}};
+}
+
+async function groupView(code){
+ if(!API)return hub();
+ code=String(code).toUpperCase();
+ if(!FR)return joinView(code);
+ fPage('Group','Box Score Daily \u00b7 Friends');
+ $('board').innerHTML='<p class="muted">Loading scores\u2026</p>';
+ syncToday();
+ let v;try{v=await api('/group/view',authBody({code,day:today()}));}catch(e){
+  if(/join/i.test(e.message))return joinView(code);
+  $('board').innerHTML=`<p>${esc(e.message)}</p><div class="acts"><a class="btnlink" href="#friends">Back to Friends</a></div>`;return;}
+ $('g-title').textContent=v.name;$('g-meta').textContent=`${v.members.length} member${v.members.length>1?'s':''} \u00b7 ${prettyDate(v.day)}`;
+ const nick=n=>{const m=v.members.find(x=>x.n===n);return m?esc(m.nickname)+(m.me?' <span class="fyou">you</span>':''):'?';};
+ const ids=[];for(const g of GAME_ORDER)for(const k of GAMES[g].sports)ids.push(GAMES[g].id(k));
+ const played=ids.filter(id=>v.today.some(r=>r.game===id));
+ const scoreTxt=r=>GAMEOF(r.game)==='cross'?(r.secs==null?'Revealed':fmtT(r.secs)):`${r.score}/${r.max}`;
+ const order=(a,b)=>GAMEOF(a.game)==='cross'?((a.secs??1e9)-(b.secs??1e9)||b.pct-a.pct):(b.pct-a.pct);
+ const todayHTML=played.length?played.map(id=>{const rs=v.today.filter(r=>r.game===id).sort(order);
+  return `<div class="fgame"><h3>${esc(gameLabel(id))}</h3><ol>${rs.map((r,i)=>`<li><span class="frank">${i+1}</span><span class="fname">${nick(r.n)}</span><span class="fline">${esc(r.line||'')}</span><b>${scoreTxt(r)}</b></li>`).join('')}</ol></div>`;}).join('')
+  :'<p class="muted">Nobody in this group has played today yet. Be the first!</p>';
+ const wk=[...v.week].sort((a,b)=>b.total-a.total);
+ const weekHTML=wk.length?`<table class="ftable"><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Avg</th><th>Points</th></tr></thead><tbody>${wk.map((w,i)=>`<tr><td>${i+1}</td><td>${nick(w.n)}</td><td>${w.played}</td><td>${w.avg}%</td><td><b>${w.total}</b></td></tr>`).join('')}</tbody></table>
+  <p class="note muted">Points = the % score of every game played in the last 7 days, added up. Crosscourt: 100 for a clean solve, minus 10 per check (50 minimum), 0 if revealed.</p>`:'<p class="muted">No games this week yet.</p>';
+ const waiting=v.members.filter(m=>!v.today.some(r=>r.n===m.n));
+ $('board').innerHTML=`<div class="finv"><div><b>Invite friends</b><div class="muted fsmall">${esc(inviteURL(code))}</div></div><button class="pri" id="f-inv">${navigator.share?'Share invite':'Copy invite'}</button></div>
+ <h2 class="fh">Today</h2>${todayHTML}
+ ${waiting.length?`<p class="note muted">Haven\u2019t played yet: ${waiting.map(m=>esc(m.nickname)).join(', ')}</p>`:''}
+ <h2 class="fh">This week</h2>${weekHTML}
+ <div class="acts"><a class="btnlink" href="#">Play today\u2019s games</a><a class="btnlink" href="#friends">All my groups</a><button id="f-leave" class="fmini">Leave group</button></div><p class="ferr" id="f-err" role="alert"></p>`;
+ $('f-inv').onclick=async()=>{const txt=`Join my Box Score Daily group "${v.name}" and compare scores on today\u2019s sports trivia games: ${inviteURL(code)}`;
+  if(navigator.share){try{await navigator.share({text:txt});}catch(e){}}else{try{await navigator.clipboard.writeText(txt);$('f-inv').textContent='Copied!';}catch(e){}}};
+ let arm=false;$('f-leave').onclick=async()=>{if(!arm){arm=true;$('f-leave').textContent='Tap again to leave';setTimeout(()=>{arm=false;const b=$('f-leave');if(b)b.textContent='Leave group';},3000);return;}
+  try{await api('/group/leave',authBody({code}));await refreshGroups();location.hash='#friends';}catch(e){$('f-err').textContent=e.message;}};
+}
+if(API&&FR)refreshGroups();
+
 // ---------- tiers legend ----------
 $('tiers').innerHTML=[...TIERS.map(t=>[t.e+' '+t.name,t.max===0?'Exact rank':'Off by '+(t.max<=2?'1\u20132':t.max<=5?'3\u20135':t.max<=10?'6\u201310':'11\u201325'),t.pts]),[MISS.e+' Miss','Further away, or not on the list',0]].map(r=>`<div><b>${r[0]}</b><span>${r[1]}</span><span>${r[2]} pts</span></div>`).join('');
 
@@ -970,6 +1120,9 @@ function route(){const h=location.hash.slice(1);
  if(B[h])return letterGame(h);
  if(h.startsWith('darts-')&&GAMES.darts.sports.includes(h.slice(6)))return dartsGame(h.slice(6));
  if(h.startsWith('cross-')&&B[h.slice(6)])return crossGame(h.slice(6));
+ if(h==='friends')return friendsHome();
+ if(/^group-[A-Za-z0-9]{6}$/.test(h))return groupView(h.slice(6));
+ if(/^join-[A-Za-z0-9]{6}$/.test(h))return joinView(h.slice(5));
  if(h.startsWith('sport-')&&B[h.slice(6)])return sportPage(h.slice(6));
  if(h.startsWith('game-')&&GAMES[h.slice(5)])return gamePage(h.slice(5));
  hub();}
