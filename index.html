@@ -407,6 +407,8 @@ function status(id,max){const p=S.plays[today()+'|'+id];if(!p)return (S.prog&&S.
 const maxOf={letter:p=>p.n,darts:()=>150,cross:()=>1};
 function card(href,title,sub,st,t,tag,feat,off){return `<a class="card${feat?' feat':''}${off?' off':''}" href="${href}" style="--cbg:${t[0]};--cink:${t[3]};--cac:${t[1]};--con:${t[2]}">${tag?`<span class="tag">${esc(tag)}</span>`:''}<span class="bn">${esc(title)}</span><span class="muted">${esc(sub)}</span><span class="st">${esc(st)}</span></a>`;}
 const BRAND=['#0B3D2E','#F5B700','#0B3D2E','#fff'],DARTT=['#14213D','#E63946','#fff','#fff'];
+// each game has its own tile color; on a sport page whose background matches, fall back to the brand green
+const GT=(g,page)=>{const t=g==='darts'?DARTT:g==='letter'?B.nhl.theme:g==='cross'?B.nba.theme:BRAND;return page&&B[page].theme[0]===t[0]?BRAND:t;};
 
 function showHub(){clearInterval(timer);live=null;theme(null);$('hub').style.display='block';$('game').style.display='none';$('friends-cta').style.display='none';}
 function hub(){
@@ -418,14 +420,14 @@ function hub(){
   $('cards').innerHTML=ORDER.map(k=>{const n=GAME_ORDER.filter(g=>GAMES[g].sports.includes(k)).length;
    return card('#sport-'+k,B[k].name,n+(n>1?' games today':' game today'),'',B[k].theme,k===feat?'Today\u2019s Shorts':'',k===feat);}).join('');
  }else{
-  $('cards').innerHTML=GAME_ORDER.map(g=>card('#game-'+g,GAMES[g].name,GAMES[g].blurb,GAMES[g].sports.length+' sports today',g==='darts'?DARTT:BRAND)).join('');
+  $('cards').innerHTML=GAME_ORDER.map(g=>card('#game-'+g,GAMES[g].name,GAMES[g].blurb,GAMES[g].sports.length+' sports today',GT(g))).join('');
  }
 }
 function sportPage(k){
  showHub();$('tabs').style.display='none';$('how').style.display='none';theme(k);
  $('hub-title').textContent=B[k].name;$('hub-sub').textContent='Pick a game \u00b7 '+prettyDate(today());
  $('cards').innerHTML=GAME_ORDER.map(g=>{const on=GAMES[g].sports.includes(k);const id=GAMES[g].id(k);
-  return card(on?'#'+id:'#sport-'+k,GAMES[g].name,on?GAMES[g].blurb:'Coming soon for '+B[k].name,on?status(id,maxOf[g]):'',g==='darts'?DARTT:BRAND,'',false,!on);}).join('')+`<a class="card" href="#" style="--cbg:rgba(0,0,0,.25);--cink:#fff;--cac:#fff;--con:#000"><span class="bn">All sports</span><span class="muted">Back to every game</span></a>`;
+  return card(on?'#'+id:'#sport-'+k,GAMES[g].name,on?GAMES[g].blurb:'Coming soon for '+B[k].name,on?status(id,maxOf[g]):'',GT(g,k),'',false,!on);}).join('')+`<a class="card" href="#" style="--cbg:rgba(0,0,0,.25);--cink:#fff;--cac:#fff;--con:#000"><span class="bn">All sports</span><span class="muted">Back to every game</span></a>`;
 }
 function gamePage(g){
  showHub();$('tabs').style.display='none';$('how').style.display='none';theme(null);
