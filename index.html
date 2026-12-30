@@ -10,6 +10,10 @@
 <meta property="og:description" content="Scoregories, Daily Darts and Crosscourt. New puzzles every day for every sport.">
 <meta property="og:url" content="https://boxscoretrivia.com/">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://boxscoretrivia.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B3D2E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='8' fill='%230B3D2E'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2'%3E%3Crect x='6' y='6' width='8' height='8' rx='2'/%3E%3Crect x='18' y='6' width='8' height='8' rx='2'/%3E%3Crect x='30' y='6' width='8' height='8' rx='2'/%3E%3Crect x='6' y='18' width='8' height='8' rx='2'/%3E%3Crect x='30' y='18' width='8' height='8' rx='2'/%3E%3Crect x='6' y='30' width='8' height='8' rx='2'/%3E%3Crect x='18' y='30' width='8' height='8' rx='2'/%3E%3Crect x='30' y='30' width='8' height='8' rx='2'/%3E%3C/g%3E%3Crect x='18' y='18' width='8' height='8' rx='2' fill='%23F5B700'/%3E%3C/svg%3E">
 <meta name="claude:search" content="Daily sports trivia games from Box Score Trivia. Pick a sport or a game: Scoregories gives you a secret letter, category prompts and a 90-second clock; Daily Darts gives you three leaderboard targets like #47 all-time in rushing yards and scores how close your pick lands, from Bullseye to Miss; Crosscourt is a timed mini sports crossword. Every game resets at midnight Eastern, keeps streaks and shares an emoji score card, like Wordle for sports fans.">
@@ -337,7 +341,10 @@ function suggest(inp,box,pool,min,onPick){
   box.innerHTML=hits.map(h=>`<button type="button" data-v="${esc(h)}">${esc(h)}</button>`).join('');};
  inp.addEventListener('input',upd);
  inp.addEventListener('blur',()=>setTimeout(()=>{box.innerHTML='';},180));
- box.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();inp.value=b.dataset.v;box.innerHTML='';if(onPick)onPick();});
+ // keep focus in the box on press, but pick on the full click: clearing the list on press made the page jump,
+ // so the end of the tap could land on whatever slid underneath (the Finish button on the last prompt)
+ box.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault();});
+ box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();e.stopPropagation();inp.value=b.dataset.v;box.innerHTML='';window.lastPick=Date.now();if(onPick)onPick();});
 }
 const _sgPool={};
 function sgPool(sport,type){const key=sport+'|'+type;if(_sgPool[key])return _sgPool[key];const set=new Set();
@@ -456,7 +463,7 @@ function letterPlay(sport,d,pz){
  $('board').innerHTML=`<div class="lt sticky"><div class="rule">All answers must start with the letter <b>${L.toUpperCase()}</b></div><div class="tile">${L.toUpperCase()}</div><div class="clock"><span class="bn" id="t">${TIME}</span> <span class="muted">seconds left</span><div class="bar"><i id="tb"></i></div></div></div>
  <ol class="list">${pz.cats.map((c,i)=>`<li class="q"><label for="a${i}">${esc(c.p)}</label><div class="row"><input class="ans" id="a${i}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="Starts with ${L.toUpperCase()}\u2026"></div><div class="sugg" id="sg${i}"></div></li>`).join('')}</ol>
  <div class="acts"><button class="pri" id="fin">Finish</button></div>`;
- const goNext=i=>{const nx=$('a'+(i+1));if(nx){nx.focus();nx.scrollIntoView({block:'center',behavior:'smooth'});}else $('fin').focus();};
+ const goNext=i=>{const nx=$('a'+(i+1));if(nx){nx.focus();nx.scrollIntoView({block:'center',behavior:'smooth'});}else $('a'+i).blur();};
  pz.cats.forEach((c,i)=>{$('a'+i).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();goNext(i);}});
   if(c.t==='person'||c.t==='team')suggest($('a'+i),$('sg'+i),sgPool(sport,c.t),3,()=>goNext(i));});
  $('a0').focus();
@@ -466,7 +473,7 @@ function letterPlay(sport,d,pz){
   const res=pz.cats.map((c,i)=>grade(c,ans[i],L)).map(r=>{if(!r.ok)return r;if(used.has(r.hit))return {ok:false,why:'Already used for another prompt'};used.add(r.hit);return r;});
   const p={letter:L,n:pz.cats.length,score:res.filter(r=>r.ok).length,ans,res};
   S.plays[d+'|'+sport]=p;save();friendsSync(sport,d,p);live=null;others(sport);letterResults(sport,d,pz,p);};
- $('fin').onclick=finish;
+ $('fin').onclick=()=>{if(Date.now()-(window.lastPick||0)<700)return;finish();};
  timer=setInterval(()=>{left--;const t=$('t'),tb=$('tb');if(t)t.textContent=left;if(tb)tb.style.width=(left/TIME*100)+'%';if(left<=0)finish();},1000);
 }
 function letterResults(sport,d,pz,p){
@@ -474,11 +481,16 @@ function letterResults(sport,d,pz,p){
  $('board').innerHTML=`<div class="score"><div class="tile">${p.letter.toUpperCase()}</div><div><span class="bn">${p.score}/${p.n}</span><div class="sq">${sq}</div>${s>1?`<div class="muted">${s} day streak</div>`:''}</div></div>
  <ol class="list">${pz.cats.map((c,i)=>{const r=p.res[i],ex=examples(c,p.letter).filter(x=>x!==r.hit).slice(0,3);
   return `<li class="q res"><span class="mk ${r.ok?'ok':'no'}" aria-label="${r.ok?'Correct':'Wrong'}">${r.ok?'\u2713':'\u2715'}</span><div><strong>${esc(c.p)}</strong><div>${p.ans[i]?esc(p.ans[i]):'<span class="muted">No answer</span>'}${r.ok?'':' <span class="why muted">\u2014 '+esc(r.why)+'</span>'}</div><div class="why muted">${r.ok?'Also: ':'Could have been: '}${esc(ex.join(', ')||'\u2014')}</div></div></li>`;}).join('')}</ol>
- ${shareBar(`Box Score Daily \u00b7 ${B[sport].name} Scoregories #${gameNo(d)}\nLetter ${p.letter.toUpperCase()} \u00b7 ${p.score}/${p.n}\n${sq}${s>1?'\n\uD83D\uDD25 '+s+' day streak':''}\n${SHARE_URL}#${sport}`)}
+ ${shareBar(`\uD83D\uDD24 Scoregories \u00b7 ${shortDate(d)}\n${SEMO[sport]} ${B[sport].name}: ${p.score} / ${p.n}\nLetter ${p.letter.toUpperCase()}  ${sq}${streakLine(s)}${shareLink(sport)}`)}
  <p class="note muted">New ${esc(B[sport].name)} game tomorrow at midnight Eastern.</p>`;
  wireShare();
 }
 let shareTxt='';
+const SEMO={nfl:'\uD83C\uDFC8',nba:'\uD83C\uDFC0',mlb:'\u26BE',nhl:'\uD83C\uDFD2',soccer:'\u26BD',cfb:'\uD83C\uDFC8',golf:'\u26F3',mix:'\uD83C\uDFC6'};
+const shortDate=d=>new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const streakLine=s=>s>1?'\n\uD83D\uDD25 '+s+'-day streak':'';
+// one link only, and always last, so iMessage and others turn it into a preview card
+const shareLink=path=>(typeof API!=='undefined'&&API&&typeof FR!=='undefined'&&FR&&typeof FG!=='undefined'&&FG.length)?'\nJoin my group: '+inviteURL(FG[0].code):'\n'+SHARE_URL+'#'+path;
 async function copyText(txt,btn,showIn){
  let ok=false;
  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt);ok=true;}}catch(e){}
@@ -486,7 +498,7 @@ async function copyText(txt,btn,showIn){
  if(btn)btn.textContent=ok?'Copied!':'Copy below';
  if(!ok&&showIn&&!showIn.querySelector('.copybox')){const box=document.createElement('textarea');box.className='copybox ans';box.readOnly=true;box.value=txt;box.rows=Math.min(6,txt.split('\n').length+1);showIn.appendChild(box);box.focus();box.select();}
  return ok;}
-function shareBar(t){shareTxt=t+joinLine();return `<div class="acts"><button class="pri" id="cp">Copy my score</button>${friendsBtn()}<a class="btnlink" href="https://www.youtube.com/@BoxScoreTrivia">Watch today\u2019s Shorts</a></div>`;}
+function shareBar(t){shareTxt=t;return `<div class="acts"><button class="pri" id="cp">Copy my score</button>${friendsBtn()}<a class="btnlink" href="https://www.youtube.com/@BoxScoreTrivia">Watch today\u2019s Shorts</a></div>`;}
 function wireShare(){$('cp').onclick=()=>copyText(shareTxt,$('cp'),$('board'));}
 
 // ================= DAILY DARTS =================
@@ -589,7 +601,7 @@ function dartsResults(sport,d,pz,p){
  const id='darts-'+sport,s=streak(id),hat=p.throws.every(t=>t.tier==='Bullseye'),em=p.throws.map(t=>t.e).join(' ');
  $('board').innerHTML=`<div class="score">${board(p.throws.reduce((m,t)=>t.dist==null?m:Math.min(m,t.dist),99))}<div><span class="bn">${p.score}/150</span><div class="sq">${em}</div>${hat?'<div class="bn" style="font-size:30px;color:var(--ac)">Hat Trick!</div>':''}${s>1?`<div class="muted">${s} day streak</div>`:''}</div></div>
  <div class="rounds">${roundsHtml(pz,p.throws)}</div>
- ${shareBar(`Box Score Daily \u00b7 ${B[sport].name} Daily Darts #${gameNo(d)}\n${em}  ${p.score}/150${hat?' \u00b7 HAT TRICK':''}${s>1?'\n\uD83D\uDD25 '+s+' day streak':''}\n${SHARE_URL}#${id}`)}
+ ${shareBar(`\uD83C\uDFAF Daily Darts \u00b7 ${shortDate(d)}\n${SEMO[sport]} ${B[sport].name}: ${p.score} / 150${hat?' \u00b7 Hat Trick!':''}\n${em}${streakLine(s)}${shareLink(id)}`)}
  <p class="note muted">Rankings from ${esc(DARTS[sport].src)}, as of ${DARTS[sport].asOfText||prettyDate(DARTS_AS_OF)}. Season rounds use final regular-season totals from finished seasons only. New ${esc(B[sport].name)} darts tomorrow at midnight Eastern.</p>`;
  wireShare();
 }
@@ -1036,7 +1048,7 @@ function crossResults(sport,d,pz,p){
  $('board').innerHTML=`<div class="score"><div><span class="bn">${headline}</span><div class="sq">${badge} ${esc(sub)}</div>${s>1?`<div class="muted">${s} day streak</div>`:''}</div></div>
  <div class="cc-grid" style="grid-template-columns:repeat(${pz.w},${cellPx});grid-auto-rows:${cellPx};margin-top:14px">${cells}</div>
  <div class="cc-lists"><div><h3>Across</h3><ol class="ans">${list('a')}</ol></div><div><h3>Down</h3><ol class="ans">${list('d')}</ol></div></div>
- ${shareBar(`Box Score Daily \u00b7 ${B[sport].name} Crosscourt #${gameNo(d)}\n${badge} ${p.revealed?'Revealed':'Solved in '+fmtT(p.time)}${!p.revealed&&p.checks?' \u00b7 '+p.checks+' check'+(p.checks>1?'s':''):''}${s>1?'\n\uD83D\uDD25 '+s+' day streak':''}\n${SHARE_URL}#${id}`)}
+ ${shareBar(`\u270F\uFE0F Crosscourt \u00b7 ${shortDate(d)}\n${SEMO[sport]} ${B[sport].name}: ${badge} ${p.revealed?'Revealed':'Solved in '+fmtT(p.time)}${!p.revealed&&p.checks?' \u00b7 '+p.checks+' check'+(p.checks>1?'s':''):''}${streakLine(s)}${shareLink(id)}`)}
  <p class="note muted">New ${esc(B[sport].name)} Crosscourt tomorrow at midnight Eastern.</p>`;
  wireShare();
 }
