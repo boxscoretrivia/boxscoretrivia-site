@@ -46,7 +46,7 @@ header{display:flex;align-items:center;gap:12px;justify-content:space-between;fl
 <div class="wrap">
 <header>
 <a class="brand" href="#" id="home-link"><div class="grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="k"></i><i></i><i></i><i></i><i></i></div><span class="bn">BOX SCORE <b>DAILY</b></span></a>
-<a class="yt" href="https://www.youtube.com/@BoxScoreTrivia">New trivia Shorts daily on YouTube</a>
+<a class="yt" href="https://www.youtube.com/@BoxScoreTrivia">Daily Shorts &amp; full Trivia Nights on YouTube</a>
 </header>
 
 <style>
@@ -498,7 +498,7 @@ async function copyText(txt,btn,showIn){
  if(btn)btn.textContent=ok?'Copied!':'Copy below';
  if(!ok&&showIn&&!showIn.querySelector('.copybox')){const box=document.createElement('textarea');box.className='copybox ans';box.readOnly=true;box.value=txt;box.rows=Math.min(6,txt.split('\n').length+1);showIn.appendChild(box);box.focus();box.select();}
  return ok;}
-function shareBar(t){shareTxt=t;return `<div class="acts"><button class="pri" id="cp">Copy my score</button>${friendsBtn()}<a class="btnlink" href="https://www.youtube.com/@BoxScoreTrivia">Watch today\u2019s Shorts</a></div>`;}
+function shareBar(t){shareTxt=t;return `<div class="acts"><button class="pri" id="cp">Copy my score</button>${friendsBtn()}<a class="btnlink" href="https://www.youtube.com/@BoxScoreTrivia/shorts">Watch today\u2019s Shorts</a><a class="btnlink" href="https://www.youtube.com/@BoxScoreTrivia/videos">Watch a 40-question Trivia Night</a></div>`;}
 function wireShare(){$('cp').onclick=()=>copyText(shareTxt,$('cp'),$('board'));}
 
 // ================= DAILY DARTS =================
